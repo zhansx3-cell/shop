@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>好物清单</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js 用于生成扫码直达当前页面的二维码 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background-color: #f4f5f7;
+      color: #1e293b;
+      margin: 0;
+      padding: 0;
+    }
+    /* 隐藏滚动条但保留滚动功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="flex justify-center min-h-screen">
+  <!-- 移动端主容器 -->
+  <div class="w-full max-w-md bg-white min-h-screen flex flex-col shadow-lg relative overflow-hidden">
+    <!-- 顶部简约标题栏 -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-4 py-3 flex items-center justify-between">
+      <div class="min-w-0">
+        <h1 id="shop-title" class="text-base font-bold text-slate-900 truncate">精选好物清单</h1>
+        <p id="shop-subtitle" class="text-[11px] text-slate-400 truncate">纯展示 · 喜欢可联系微信咨询</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="open-qr-btn"
+          type="button"
+          class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium active:scale-95 transition flex items-center gap-1"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"></path>
+          </svg>
+          二维码
+        </button>
+        <button
+          id="open-admin-btn"
+          type="button"
+          class="px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-medium active:scale-95 transition"
+        >
+          管理
+        </button>
+      </div>
+    </header>
+
+    <!-- 美团外卖式分栏主体：左侧分类 + 右侧商品列表 -->
+    <main class="flex-1 flex overflow-hidden h-[calc(100vh-61px)]">
+      <!-- 左侧分类导航 -->
+      <aside id="category-nav" class="w-24 bg-slate-50 border-r border-slate-100 overflow-y-auto no-scrollbar shrink-0 py-2">
+        <!-- JS 动态渲染 -->
+      </aside>
+
+      <!-- 右侧商品列表 -->
+      <section class="flex-1 overflow-y-auto no-scrollbar bg-white px-3 py-3">
+        <div class="flex items-center justify-between mb-2.5 px-1">
+          <h2 id="current-category-title" class="text-xs font-bold text-slate-500">全部</h2>
+          <span id="product-count" class="text-[11px] text-slate-400">0 件</span>
+        </div>
+        <div id="product-list" class="space-y-3 pb-10">
+          <!-- JS 动态渲染 -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 商品详情弹窗（底部抽屉） -->
+  <div id="detail-modal" class="fixed inset-0 z-40 hidden items-end justify-center" role="dialog" aria-modal="true">
+    <div id="detail-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-md bg-white rounded-t-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="relative w-full h-64 bg-slate-100 shrink-0">
+        <img id="detail-img" src="" alt="商品图片" class="w-full h-full object-cover" />
+        <button
+          id="close-detail-btn"
+          type="button"
+          class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/45 text-white flex items-center justify-center active:scale-90 transition"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <div class="flex items-baseline justify-between gap-2">
+          <h3 id="detail-name" class="text-lg font-bold text-slate-900"></h3>
+          <span id="detail-price" class="text-lg font-bold text-rose-500 shrink-0"></span>
+        </div>
+        <div class="mt-2 flex items-center gap-2">
+          <span id="detail-category" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium"></span>
+          <span id="detail-spec" class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[11px] font-medium"></span>
+        </div>
+        <p id="detail-desc" class="mt-3 text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+      </div>
+      <div class="p-4 border-t border-slate-100 bg-white shrink-0">
+        <button
+          id="copy-wechat-btn"
+          type="button"
+          class="w-full py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold active:scale-[0.98] transition"
+        >
+          复制微信号联系购买
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 二维码分享弹窗 -->
+  <div id="qr-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-6" role="dialog" aria-modal="true">
+    <div id="qr-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl text-center">
+      <h3 class="text-base font-bold text-slate-900">扫码打开清单</h3>
+      <p class="text-xs text-slate-400 mt-1">截图保存即可分享给他人扫码浏览</p>
+      <div class="mt-4 flex justify-center">
+        <div id="qrcode-box" class="p-3 bg-white border border-slate-100 rounded-2xl shadow-sm"></div>
+      </div>
+      <p id="qr-url-text" class="mt-3 text-[10px] text-slate-400 break-all line-clamp-2"></p>
+      <button
+        id="close-qr-btn"
+        type="button"
+        class="mt-4 w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium active:scale-95 transition"
+      >
+        关闭
+      </button>
+    </div>
+  </div>
+
+  <!-- 管理面板弹窗（可直接打开，修改/新增/删除时才触发密码验证） -->
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-end justify-center" role="dialog" aria-modal="true">
+    <div id="admin-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-md bg-white rounded-t-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- 头部 -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">管理好物清单</h2>
+          <p class="text-[11px] text-slate-400">可自由浏览 · 修改/新增/删除时需验证密码</p>
+        </div>
+        <button
+          id="close-admin-btn"
+          type="button"
+          class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center active:scale-90 transition"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 滚动内容区 -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-6">
+        <!-- 1. 新增商品 -->
+        <form id="add-product-form" class="space-y-3 bg-slate-50 p-4 rounded-2xl">
+          <h3 class="text-sm font-bold text-slate-800">新增商品</h3>
+          <input
+            id="new-prod-name"
+            type="text"
+            placeholder="商品名称（必填）"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+          />
+          <div class="grid grid-cols-2 gap-2.5">
+            <input
+              id="new-prod-price"
+              type="text"
+              placeholder="价格，如 99"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+            />
+            <select
+              id="new-prod-category"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+            >
+              <option value="热销推荐">热销推荐</option>
+              <option value="精选单品">精选单品</option>
+              <option value="新品上架">新品上架</option>
+            </select>
+          </div>
+          <input
+            id="new-prod-spec"
+            type="text"
+            placeholder="规格（选填，如 500g / 均码）"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+          />
+          <textarea
+            id="new-prod-desc"
+            rows="2"
+            placeholder="简短描述（选填）"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900 resize-none"
+          ></textarea>
+
+          <!-- 上传图片或填链接 -->
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-500">商品图片（本地上传或填链接）</label>
+            <input
+              id="new-prod-file"
+              type="file"
+              accept="image/*"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-slate-900 file:text-white"
+            />
+            <input
+              id="new-prod-image-url"
+              type="text"
+              placeholder="或者粘贴图片 URL 链接"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-slate-900"
+            />
+            <div id="image-preview-wrap" class="hidden pt-1">
+              <img id="image-preview" src="" alt="预览图" class="w-16 h-16 rounded-xl object-cover border border-slate-200" />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold active:scale-[0.98] transition"
+          >
+            确认添加商品
+          </button>
+        </form>
+
+        <!-- 2. 已上架商品列表（可删除） -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-2.5">已上架商品</h3>
+          <div id="admin-product-list" class="space-y-2">
+            <!-- JS 动态渲染 -->
+          </div>
+        </div>
+
+        <!-- 3. 店铺设置与修改密码 -->
+        <div class="space-y-3 bg-slate-50 p-4 rounded-2xl">
+          <h3 class="text-sm font-bold text-slate-800">店铺设置与密码</h3>
+          <input
+            id="setting-title"
+            type="text"
+            placeholder="店铺标题"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+          />
+          <input
+            id="setting-wechat"
+            type="text"
+            placeholder="联系微信号"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+          />
+          <input
+            id="setting-password"
+            type="password"
+            placeholder="修改管理员密码（留空不改）"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-slate-900"
+          />
+          <button
+            id="save-settings-btn"
+            type="button"
+            class="w-full py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold active:scale-[0.98] transition"
+          >
+            保存设置
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员密码验证弹窗（仅在修改/新增/删除时弹出） -->
+  <div id="password-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-6" role="dialog" aria-modal="true">
+    <div id="password-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-xs bg-white rounded-3xl p-6 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900">输入管理员密码</h3>
+      <p class="text-xs text-slate-400 mt-1">默认密码：123456（可在设置中修改）</p>
+      <input
+        id="password-input"
+        type="password"
+        placeholder="请输入密码"
+        class="mt-4 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+      />
+      <p id="password-error" class="hidden mt-1.5 text-xs text-rose-500">密码错误，请重新输入</p>
+      <div class="mt-4 flex gap-2">
+        <button
+          id="password-cancel-btn"
+          type="button"
+          class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-medium active:scale-95 transition"
+        >
+          取消
+        </button>
+        <button
+          id="password-submit-btn"
+          type="button"
+          class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold active:scale-95 transition"
+        >
+          确认
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 提示 -->
+  <div
+    id="toast"
+    class="fixed top-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+  ></div>
+
+  <script>
+    (function () {
+      // =========================
+      // 1. 常量与默认数据
+      // =========================
+      const STORAGE_KEYS = {
+        PRODUCTS: "mini_shop_products_v2",
+        CONFIG: "mini_shop_config_v2",
+        PASSWORD: "mini_shop_admin_pwd_v2"
+      };
+      const DEFAULT_PASSWORD = "123456";
+      const CATEGORIES = ["全部", "热销推荐", "精选单品", "新品上架"];
+      const FALLBACK_IMAGE = "https://placehold.co/300x300/f1f5f9/64748b?text=Good";
+
+      const DEFAULT_CONFIG = {
+        title: "精选好物清单",
+        wechatId: "your_wechat_id"
+      };
+
+      const DEFAULT_PRODUCTS = [
+        {
+          id: 1,
+          name: "冷萃精品咖啡液",
+          price: "59",
+          category: "热销推荐",
+          spec: "10颗/盒",
+          description: "中深烘焙，坚果与黑巧风味，冷热水/牛奶 3 秒即溶。",
+          image: "https://placehold.co/300x300/e2e8f0/334155?text=Coffee"
+        },
+        {
+          id: 2,
+          name: "极简陶瓷马克杯",
+          price: "45",
+          category: "精选单品",
+          spec: "350ml",
+          description: "哑光釉面手感温润，日常喝水、冲咖啡都合适。",
+          image: "https://placehold.co/300x300/f8fafc/475569?text=Mug"
+        },
+        {
+          id: 3,
+          name: "帆布托特通勤包",
+          price: "78",
+          category: "新品上架",
+          spec: "大号 40×35cm",
+          description: "加厚棉质帆布，可轻松放下 14 寸笔记本和雨伞。",
+          image: "https://placehold.co/300x300/fef3c7/92400e?text=Bag"
+        }
+      ];
+
+      // =========================
+      // 2. 状态读取与保存
+      // =========================
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      let config = loadJSON(STORAGE_KEYS.CONFIG, { ...DEFAULT_CONFIG });
+      let products = loadJSON(STORAGE_KEYS.PRODUCTS, [...DEFAULT_PRODUCTS]);
+      let activeCategory = "全部";
+      let currentDetailProduct = null;
+      let currentUploadedImage = "";
+      let pendingAction = null;
+      let toastTimer = null;
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+          localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+        } catch (e) {
+          showToast("存储空间已满，请删除旧图片或使用图片链接");
+        }
+      }
+
+      // =========================
+      // 3. DOM 元素统一获取
+      // =========================
+      const shopTitleEl = document.getElementById("shop-title");
+      const categoryNavEl = document.getElementById("category-nav");
+      const currentCategoryTitleEl = document.getElementById("current-category-title");
+      const productCountEl = document.getElementById("product-count");
+      const productListEl = document.getElementById("product-list");
+
+      // 详情弹窗
+      const detailModalEl = document.getElementById("detail-modal");
+      const detailBackdropEl = document.getElementById("detail-backdrop");
+      const closeDetailBtn = document.getElementById("close-detail-btn");
+      const detailImgEl = document.getElementById("detail-img");
+      const detailNameEl = document.getElementById("detail-name");
+      const detailPriceEl = document.getElementById("detail-price");
+      const detailCategoryEl = document.getElementById("detail-category");
+      const detailSpecEl = document.getElementById("detail-spec");
+      const detailDescEl = document.getElementById("detail-desc");
+      const copyWechatBtn = document.getElementById("copy-wechat-btn");
+
+      // 二维码弹窗
+      const openQrBtn = document.getElementById("open-qr-btn");
+      const qrModalEl = document.getElementById("qr-modal");
+      const qrBackdropEl = document.getElementById("qr-backdrop");
+      const closeQrBtn = document.getElementById("close-qr-btn");
+      const qrcodeBoxEl = document.getElementById("qrcode-box");
+      const qrUrlTextEl = document.getElementById("qr-url-text");
+
+      // 管理面板弹窗
+      const openAdminBtn = document.getElementById("open-admin-btn");
+      const adminModalEl = document.getElementById("admin-modal");
+      const adminBackdropEl = document.getElementById("admin-backdrop");
+      const closeAdminBtn = document.getElementById("close-admin-btn");
+      const addProductForm = document.getElementById("add-product-form");
+      const newProdNameEl = document.getElementById("new-prod-name");
+      const newProdPriceEl = document.getElementById("new-prod-price");
+      const newProdCategoryEl = document.getElementById("new-prod-category");
+      const newProdSpecEl = document.getElementById("new-prod-spec");
+      const newProdDescEl = document.getElementById("new-prod-desc");
+      const newProdFileEl = document.getElementById("new-prod-file");
+      const newProdImageUrlEl = document.getElementById("new-prod-image-url");
+      const imagePreviewWrapEl = document.getElementById("image-preview-wrap");
+      const imagePreviewEl = document.getElementById("image-preview");
+      const adminProductListEl = document.getElementById("admin-product-list");
+
+      // 店铺设置
+      const settingTitleEl = document.getElementById("setting-title");
+      const settingWechatEl = document.getElementById("setting-wechat");
+      const settingPasswordEl = document.getElementById("setting-password");
+      const saveSettingsBtn = document.getElementById("save-settings-btn");
+
+      // 密码弹窗
+      const passwordModalEl = document.getElementById("password-modal");
+      const passwordBackdropEl = document.getElementById("password-backdrop");
+      const passwordInputEl = document.getElementById("password-input");
+      const passwordErrorEl = document.getElementById("password-error");
+      const passwordCancelBtn = document.getElementById("password-cancel-btn");
+      const passwordSubmitBtn = document.getElementById("password-submit-btn");
+
+      const toastEl = document.getElementById("toast");
+
+      // =========================
+      // 4. 工具函数
+      // =========================
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("opacity-0");
+        toastEl.classList.add("opacity-100");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("opacity-100");
+          toastEl.classList.add("opacity-0");
+        }, 2000);
+      }
+
+      function copyText(text) {
+        const input = document.createElement("textarea");
+        input.value = text;
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        try {
+          document.execCommand("copy");
+          showToast("已复制微信号：" + text);
+        } catch (e) {
+          showToast("复制失败，请手动复制：" + text);
+        }
+        document.body.removeChild(input);
+      }
+
+      // =========================
+      // 5. 渲染函数
+      // =========================
+      function renderCategories() {
+        categoryNavEl.innerHTML = "";
+        CATEGORIES.forEach((cat) => {
+          const isActive = cat === activeCategory;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = cat;
+          btn.className = isActive
+            ? "w-full py-3.5 px-2 text-xs font-bold text-slate-900 bg-white border-l-4 border-slate-900 text-left transition"
+            : "w-full py-3.5 px-2 text-xs font-medium text-slate-500 border-l-4 border-transparent text-left hover:text-slate-800 transition";
+          btn.addEventListener("click", () => {
+            activeCategory = cat;
+            renderCategories();
+            renderProducts();
+          });
+          categoryNavEl.appendChild(btn);
+        });
+      }
+
+      function renderProducts() {
+        shopTitleEl.textContent = config.title || DEFAULT_CONFIG.title;
+        const filtered =
+          activeCategory === "全部"
+            ? products
+            : products.filter((p) => p.category === activeCategory);
+
+        currentCategoryTitleEl.textContent = activeCategory;
+        productCountEl.textContent = filtered.length + " 件";
+        productListEl.innerHTML = "";
+
+        if (filtered.length === 0) {
+          productListEl.innerHTML =
+            '<div class="py-16 text-center text-xs text-slate-400">该分类下暂无商品</div>';
+          return;
+        }
+
+        filtered.forEach((item) => {
+          const card = document.createElement("div");
+          card.className =
+            "flex gap-3 p-2.5 rounded-2xl bg-slate-50/70 border border-slate-100 active:scale-[0.99] transition cursor-pointer";
+          card.innerHTML = `
+            <img
+              src="${item.image || FALLBACK_IMAGE}"
+              alt="${item.name}"
+              onerror="this.src='${FALLBACK_IMAGE}'"
+              class="w-20 h-20 rounded-xl object-cover bg-slate-200 shrink-0"
+            />
+            <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 truncate">${item.name}</h3>
+                <p class="text-[11px] text-slate-400 truncate mt-0.5">${item.spec || "默认规格"}</p>
+              </div>
+              <div class="flex items-center justify-between mt-1">
+                <span class="text-sm font-bold text-rose-500">¥${item.price}</span>
+                <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-sm font-bold flex items-center justify-center">+</span>
+              </div>
+            </div>
+          `;
+          card.addEventListener("click", () => openDetailModal(item));
+          productListEl.appendChild(card);
+        });
+      }
+
+      function renderAdminProductList() {
+        adminProductListEl.innerHTML = "";
+        if (products.length === 0) {
+          adminProductListEl.innerHTML =
+            '<p class="text-xs text-slate-400 text-center py-4">暂无商品</p>';
+          return;
+        }
+        products.forEach((item) => {
+          const row = document.createElement("div");
+          row.className =
+            "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100";
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img
+                src="${item.image || FALLBACK_IMAGE}"
+                onerror="this.src='${FALLBACK_IMAGE}'"
+                class="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-200"
+              />
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${item.name}</p>
+                <p class="text-[11px] text-slate-400">¥${item.price} · ${item.category}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-500 text-xs font-medium shrink-0 active:scale-95 transition"
+            >
+              删除
+            </button>
+          `;
+          row.querySelector("button").addEventListener("click", () => {
+            requestPassword(() => {
+              products = products.filter((p) => p.id !== item.id);
+              saveData();
+              renderProducts();
+              renderAdminProductList();
+              showToast("商品已删除");
+            });
+          });
+          adminProductListEl.appendChild(row);
+        });
+      }
+
+      // =========================
+      // 6. 弹窗开关与密码校验逻辑
+      // =========================
+      function openDetailModal(item) {
+        currentDetailProduct = item;
+        detailImgEl.src = item.image || FALLBACK_IMAGE;
+        detailImgEl.onerror = () => {
+          detailImgEl.src = FALLBACK_IMAGE;
+        };
+        detailNameEl.textContent = item.name;
+        detailPriceEl.textContent = "¥" + item.price;
+        detailCategoryEl.textContent = item.category;
+        detailSpecEl.textContent = item.spec || "默认规格";
+        detailDescEl.textContent = item.description || "暂无详细描述";
+        detailModalEl.classList.remove("hidden");
+        detailModalEl.classList.add("flex");
+      }
+
+      function closeDetailModal() {
+        detailModalEl.classList.add("hidden");
+        detailModalEl.classList.remove("flex");
+      }
+
+      function openQrModal() {
+        const url = window.location.href;
+        qrUrlTextEl.textContent = url;
+        qrcodeBoxEl.innerHTML = "";
+        try {
+          new QRCode(qrcodeBoxEl, {
+            text: url,
+            width: 180,
+            height: 180,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff"
+          });
+        } catch (e) {
+          qrcodeBoxEl.innerHTML = '<p class="text-xs text-slate-400">二维码生成失败</p>';
+        }
+        qrModalEl.classList.remove("hidden");
+        qrModalEl.classList.add("flex");
+      }
+
+      function closeQrModal() {
+        qrModalEl.classList.add("hidden");
+        qrModalEl.classList.remove("flex");
+      }
+
+      function openAdminModal() {
+        settingTitleEl.value = config.title || "";
+        settingWechatEl.value = config.wechatId || "";
+        settingPasswordEl.value = "";
+        renderAdminProductList();
+        adminModalEl.classList.remove("hidden");
+        adminModalEl.classList.add("flex");
+      }
+
+      function closeAdminModal() {
+        adminModalEl.classList.add("hidden");
+        adminModalEl.classList.remove("flex");
+      }
+
+      function requestPassword(callback) {
+        pendingAction = callback;
+        passwordInputEl.value = "";
+        passwordErrorEl.classList.add("hidden");
+        passwordModalEl.classList.remove("hidden");
+        passwordModalEl.classList.add("flex");
+        setTimeout(() => passwordInputEl.focus(), 50);
+      }
+
+      function closePasswordModal() {
+        passwordModalEl.classList.add("hidden");
+        passwordModalEl.classList.remove("flex");
+        pendingAction = null;
+      }
+
+      function verifyPassword() {
+        const inputPwd = passwordInputEl.value.trim();
+        const savedPwd = localStorage.getItem(STORAGE_KEYS.PASSWORD) || DEFAULT_PASSWORD;
+        if (inputPwd === savedPwd) {
+          const action = pendingAction;
+          closePasswordModal();
+          if (typeof action === "function") action();
+        } else {
+          passwordErrorEl.classList.remove("hidden");
+          passwordInputEl.value = "";
+          passwordInputEl.focus();
+        }
+      }
+
+      // =========================
+      // 7. 事件绑定
+      // =========================
+      closeDetailBtn.addEventListener("click", closeDetailModal);
+      detailBackdropEl.addEventListener("click", closeDetailModal);
+      copyWechatBtn.addEventListener("click", () => {
+        copyText(config.wechatId || DEFAULT_CONFIG.wechatId);
+      });
+
+      openQrBtn.addEventListener("click", openQrModal);
+      closeQrBtn.addEventListener("click", closeQrModal);
+      qrBackdropEl.addEventListener("click", closeQrModal);
+
+      openAdminBtn.addEventListener("click", openAdminModal);
+      closeAdminBtn.addEventListener("click", closeAdminModal);
+      adminBackdropEl.addEventListener("click", closeAdminModal);
+
+      passwordCancelBtn.addEventListener("click", closePasswordModal);
+      passwordBackdropEl.addEventListener("click", closePasswordModal);
+      passwordSubmitBtn.addEventListener("click", verifyPassword);
+      passwordInputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          verifyPassword();
+        }
+      });
+
+      // 本地图片上传并自动压缩
+      newProdFileEl.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSize = 600;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w > h) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              } else {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            currentUploadedImage = canvas.toDataURL("image/jpeg", 0.78);
+            imagePreviewEl.src = currentUploadedImage;
+            imagePreviewWrapEl.classList.remove("hidden");
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // 添加商品（触发密码校验）
+      addProductForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = newProdNameEl.value.trim();
+        const price = newProdPriceEl.value.trim();
+        const category = newProdCategoryEl.value;
+        const spec = newProdSpecEl.value.trim() || "默认规格";
+        const description = newProdDescEl.value.trim() || "暂无详细描述";
+        const image = currentUploadedImage || newProdImageUrlEl.value.trim() || FALLBACK_IMAGE;
+
+        if (!name || !price) {
+          showToast("请填写商品名称和价格");
+          return;
+        }
+
+        requestPassword(() => {
+          products.unshift({
+            id: Date.now(),
+            name,
+            price,
+            category,
+            spec,
+            description,
+            image
+          });
+          saveData();
+          renderProducts();
+          renderAdminProductList();
+          addProductForm.reset();
+          currentUploadedImage = "";
+          imagePreviewWrapEl.classList.add("hidden");
+          showToast("商品已添加");
+        });
+      });
+
+      // 保存店铺设置与密码（触发密码校验）
+      saveSettingsBtn.addEventListener("click", () => {
+        const newTitle = settingTitleEl.value.trim();
+        const newWechat = settingWechatEl.value.trim();
+        const newPwd = settingPasswordEl.value.trim();
+
+        requestPassword(() => {
+          if (newTitle) config.title = newTitle;
+          if (newWechat) config.wechatId = newWechat;
+          if (newPwd) {
+            localStorage.setItem(STORAGE_KEYS.PASSWORD, newPwd);
+            settingPasswordEl.value = "";
+          }
+          saveData();
+          renderProducts();
+          showToast(newPwd ? "设置与新密码已保存" : "店铺设置已保存");
+        });
+      });
+
+      // 初始化渲染
+      renderCategories();
+      renderProducts();
+    })();
+  </script>
+</body>
+</html>
